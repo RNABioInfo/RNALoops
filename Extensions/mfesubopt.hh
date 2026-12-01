@@ -34,6 +34,10 @@ inline int getEnergy(const mfecovar_macrostate &x) {
   return static_cast<int>(x.mfe) + x.covar;
 }
 
+inline int getEnergy(const mfecovarmotif_macrostate &x) {
+  return static_cast<int>(x.mfe) + x.covar +x.motif;
+}
+
 inline int getEnergy(const answer_macrostate_mfe &x) {
   return static_cast<int>(x.energy);
 }
@@ -93,6 +97,26 @@ inline List_Ref<mfecovar_macrostate> mfeSuboptAliMacrostate(
   }
   return unique(answers);
 }
+
+template <typename Iterator>
+inline List_Ref<mfecovarmotif_macrostate> mfeSuboptAliMotifMacrostate(
+    std::pair<Iterator, Iterator> i) {
+  mfecovarmotif_macrostate minValue = minimum(i);  // find mfe value
+  List_Ref<mfecovarmotif_macrostate>
+      answers;  // init list, that should hold all selected candidates
+
+  if (!isEmpty(minValue)) {
+    int range = getSuboptRange(getEnergy(minValue));
+    for (Iterator it = i.first; it != i.second; ++it) {
+      mfecovarmotif_macrostate val = *it;
+      if (getEnergy(val) <= range) {
+        push_back(answers, val);
+      }
+    }
+  }
+  return unique(answers);
+}
+
 
 // a version for pseudoknot components, i.e. all those answers that must also
 // carry internal stem partners for correct computation of dangling energies

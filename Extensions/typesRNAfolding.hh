@@ -539,6 +539,100 @@ inline int getIntScore(const mfecovar_macrostate &x) {
     return static_cast<int>(x.mfe + x.covar);
 }
 
+struct mfecovarmotif_macrostate {
+#ifdef CHECKPOINTING_INTEGRATED
+  friend class boost::serialization::access;
+
+  template <class Archive>
+  void serialize(Archive &ar, const unsigned int version) {
+    ar & mfe;
+    ar & covar;
+    ar & motif;
+    ar & firstStem;
+    ar & lastStem;
+    ar & empty_;
+  }
+#endif
+  float mfe;
+  float covar;
+  float motif;
+  subseq firstStem;
+  subseq lastStem;
+  bool empty_;
+
+  mfecovarmotif_macrostate() : mfe(0.0), covar(0.0), motif(0.0), empty_(false) {
+      empty(firstStem.i);
+      empty(firstStem.j);
+      empty(lastStem.i);
+      empty(lastStem.j);
+  }
+};
+
+
+inline std::ostream &operator<<(std::ostream &s,
+                                const mfecovarmotif_macrostate &tuple) {
+  if (tuple.empty_) {
+    s << 'E';
+  } else {
+    s << "( " << tuple.mfe + tuple.covar << " = energy: "
+      << tuple.mfe << " + covar.: " << tuple.covar << " + motif: " << tuple.motif << " )";
+  }
+  return s;
+}
+
+inline bool operator==(const mfecovarmotif_macrostate &a,
+                      const mfecovarmotif_macrostate &b) {
+    return fabs(a.mfe+a.covar+a.motif-b.mfe-b.covar-b.motif) <= 0.001;
+}
+inline bool operator!=(const mfecovarmotif_macrostate &a,
+                       const mfecovarmotif_macrostate &b) {
+    return !(a == b);
+}
+inline bool operator>(const mfecovarmotif_macrostate &a,
+                      const mfecovarmotif_macrostate &b) {
+    return (a.mfe+a.covar+a.motif) > (b.mfe+b.covar+b.motif);
+}
+inline bool operator<(const mfecovarmotif_macrostate &a,
+                      const mfecovarmotif_macrostate &b) {
+    return (a.mfe+a.covar+a.motif) < (b.mfe+b.covar+b.motif);
+}
+inline bool operator>=(const mfecovarmotif_macrostate &a,
+                       const mfecovarmotif_macrostate &b) {
+    return (a.mfe+a.covar+a.motif) >= (b.mfe+b.covar+b.motif);
+}
+inline bool operator<=(const mfecovarmotif_macrostate &a,
+                       const mfecovarmotif_macrostate &b) {
+    return (a.mfe+a.covar+a.motif) <= (b.mfe+b.covar+b.motif);
+}
+inline mfecovarmotif_macrostate operator+(const mfecovarmotif_macrostate &a,
+                                     const mfecovarmotif_macrostate &b) {
+    mfecovarmotif_macrostate res;
+    res.mfe = a.mfe + b.mfe;
+    res.covar = a.covar + b.covar;
+    res.motif = a.motif + b.motif;
+    res.firstStem = a.firstStem;
+    res.lastStem = b.lastStem;
+    return res;
+}
+
+inline void empty(mfecovarmotif_macrostate &e) {e.empty_ = true; }
+inline bool isEmpty(const mfecovarmotif_macrostate &e) { return e.empty_; }
+
+inline uint32_t hashable_value(const mfecovarmotif_macrostate& candidate) {
+  /* 
+   * for backtracing: mfe values must be unique,
+   * e.g. there cannot be two candidates with -2.0 kcal/mol
+   * but different betaLeftOuter / alphaRightOuter values
+   */
+  return round((candidate.mfe+candidate.covar+candidate.motif)*100);
+  // candidate.covar+candidate.mfe;
+  // + candidate.betaLeftOuter + candidate.alphaRightOuter;
+}
+
+inline int getIntScore(const mfecovarmotif_macrostate &x) {
+    return static_cast<int>(x.mfe + x.covar+x.motif);
+}
+
 /*
    With the MacroState grammar there are some ambiguous situations where it is
    not quite clear how a single unpaired base might dangle.
