@@ -18,11 +18,18 @@ type HairpinLoopMotif = extern
 type InternalLoopMotif = extern
 type BulgeLoopMotif = extern
 
+//Signature
 include "Signatures/sig_foldrna.gap"
+
+//Algebras
 include "Algebras/Motif/alg_ali_motBracket.gap"
 include "Algebras/Motif/alg_ali_motif.gap"
 include "Algebras/MFE/alg_ali_mfe_motifs.gap"
 
+//Grammars
 include "Grammars/gra_microstate.gap"
+include "Grammars/gra_motified_microstate.gap"
 
+//RNAmotiAlign
 instance RNAmotiAlign = gra_microstate((alg_ali_motif * alg_ali_mfe_motifs) * alg_ali_motBracket);
+instance RNAmotiAlignMotmicro = gra_motified_microstate((alg_ali_motif * alg_ali_mfe_motifs) * alg_ali_motBracket);

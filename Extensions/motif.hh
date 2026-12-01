@@ -173,7 +173,7 @@ inline int select_return_motif(std::vector<char> found_motifs, pos_type rows, st
                 return 1.0 * weight;
             }
             else{
-                return -std::ceil((versions/static_cast<double>(rows))*weight);
+                return std::ceil((versions/static_cast<double>(rows))*weight);
             }
         }
     else{
@@ -315,49 +315,91 @@ inline float motifscore(const Basic_Subsequence<M_Char, unsigned int> &seq,const
 //Syntactic filter function for hairpin loop motifs (with(_overlay), pre-parsing)
 template <typename alphabet, typename pos_type, typename T>
 inline bool motif_h(const Basic_Sequence<alphabet, pos_type> &seq, T i, T j) {
-    if (!init.initializedH()){
-        static auto& RNA3DMotifs = rna3d_versions.at(gapc::Opts::getOpts()->rna3dmotif_version);
-        std::array<unsigned char* ,2> Hairpins         = {std::get<0>(RNA3DMotifs), rfam_hairpins};
-        std::array<unsigned int   ,2> Hairpin_lengths  = {std::get<1>(RNA3DMotifs), rfam_hairpins_len};
-        create_hashmaps(gapc::Opts::getOpts()->custom_hairpins, gapc::Opts::getOpts() -> replaceH, HairpinHashMap, Hairpins, Hairpin_lengths);
-        init.setH(true);
-    }
+    initializer(HairpinLoopMotif{});
     if (auto search = HairpinHashMap.find(seq,i,j); search != HairpinHashMap.end()) {
     return true;
   }
   return false;
 }
 
+//Syntactic filter function for hairpin loop motifs in alignments (with(_overlay), pre-parsing) with RNAmotiAlign
+    // Das Problem liegt hier, die Map wird richtig initialized und alles aber ich kann nicht
+    // den normalen finder benutzen, der returned by M_Char inputs nicht einfach einen Iterator
+    //  --> Siehe M_Char Implementierung von identify_motif, die HashMap returned bei M_char outputs einen Vector
+    // Also muss ich hier auch das select_return_motif laufen lassen. Das große Problem: Hier können wir nicht den
+    // Platzhalter "_" res passen, also muss er hard-coded werden hier I guess ? Problematisch -> Wenn ich
+    // Oder vor allem jemand anderes in der Zukunft hiermit arbeitet muss immer sicher gestellt werden das der 
+    // verwendete res immer der gleiche ist ? --> Ne passt, ich kann hier Funktionsintern einfach arbeiten! Also ist 
+    // unabhängig davon wie die anderen Funktionen es machen. 
+template <typename pos_type, typename T>
+inline bool motif_h(const Basic_Sequence<M_Char, pos_type> &seq, T i, T j) {
+    initializer(HairpinLoopMotif{});
+    const Basic_Subsequence<M_Char, pos_type>& subseq {seq,i,j};
+    std::vector<char> found = HairpinHashMap.find(subseq);
+    char res = '.';
+    if (!found.empty()){
+        if (res != select_return_motif(found,rows(subseq),res)){
+            return true;
+        }
+        return false;
+    }
+    return false;
+
+}
+
+
 //Syntactic filter function for bulge loop motifs (with(_overlay), pre-parsing)
 template <typename alphabet, typename pos_type, typename T>
 inline bool motif_b(const Basic_Sequence<alphabet, pos_type> &seq, T i, T j) {
-    if (!init.initializedB()){
-        static auto& RNA3DMotifs = rna3d_versions.at(gapc::Opts::getOpts()->rna3dmotif_version);
-            std::array<unsigned char* ,2> Bulges           = {std::get<4>(RNA3DMotifs), rfam_bulges};
-            std::array<unsigned int   ,2> Bulge_lengths    = {std::get<5>(RNA3DMotifs), rfam_bulges_len};
-        create_hashmaps(gapc::Opts::getOpts()->custom_bulges, gapc::Opts::getOpts() -> replaceB, BulgeHashMap, Bulges, Bulge_lengths);
-        init.setB(true);
-    }
+    initializer(BulgeLoopMotif{});
     if (auto search = BulgeHashMap.find(seq,i,j); search != BulgeHashMap.end()) {
         return true;
     }
     return false;
 }
 
+//Syntactic filter function for bulge loop motifs (with(_overlay), pre-parsing) with RNAmotiAlign
+template <typename pos_type, typename T>
+inline bool motif_b(const Basic_Sequence<M_Char, pos_type> &seq, T i, T j) {
+    initializer(BulgeLoopMotif{});
+    const Basic_Subsequence<M_Char, pos_type>& subseq {seq,i,j};
+    std::vector<char> found = BulgeHashMap.find(subseq);
+    char res = '.';
+    if (!found.empty()){
+        if (res != select_return_motif(found,rows(subseq),res)){
+            return true;
+        }
+        return false;
+    }
+    return false;
+}
+
+
 //Syntactic overlay filter function for internal loop motifs (with(_overlay) , pre-parsing)
 template<typename alphabet, typename pos_type, typename T>
 inline bool motif_i (const  Basic_Sequence<alphabet, pos_type> &seq, T lb_i, T lb_j, T lr_i, T lr_j, T x_i, T x_j, T rr_i, T rr_j, T rb_i, T rb_j){
-    if (!init.initializedI()){
-        static auto& RNA3DMotifs = rna3d_versions.at(gapc::Opts::getOpts()->rna3dmotif_version);
-        std::array<unsigned char* ,2> Internals        = {std::get<2>(RNA3DMotifs), rfam_internals};
-        std::array<unsigned int   ,2> Internal_lengths = {std::get<3>(RNA3DMotifs), rfam_internals_len,};
-        create_hashmaps(gapc::Opts::getOpts()->custom_internals, gapc::Opts::getOpts() -> replaceI, InternalHashMap, Internals, Internal_lengths);
-        init.setI(true);
-    }
+    initializer(InternalLoopMotif{});
     const Basic_Subsequence<alphabet,pos_type>& lr {seq,lr_i,lr_j};
     const Basic_Subsequence<alphabet,pos_type>& rr {seq,rr_i,rr_j};
     if (auto search = InternalHashMap.find(lr,rr); search != InternalHashMap.end()){
         return true;
+    }
+    return false;
+}
+
+//Syntactic overlay filter function for internal loop motifs (with(_overlay) , pre-parsing) with RNAmotiAlign
+template<typename pos_type, typename T>
+inline bool motif_i (const  Basic_Sequence<M_Char, pos_type> &seq, T lb_i, T lb_j, T lr_i, T lr_j, T x_i, T x_j, T rr_i, T rr_j, T rb_i, T rb_j){
+    initializer(InternalLoopMotif{});
+    const Basic_Subsequence<M_Char,pos_type>& lr {seq,lr_i,lr_j};
+    const Basic_Subsequence<M_Char,pos_type>& rr {seq,rr_i,rr_j};
+    char res = '.';
+    auto found = InternalHashMap.find(lr,rr);
+    if (!found.empty()){
+        if (res != select_return_motif(found,rows(lr),res)){
+            return true;
+        }
+        return false;
     }
     return false;
 }
